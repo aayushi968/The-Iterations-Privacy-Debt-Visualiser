@@ -1,6 +1,5 @@
-// app/(tabs)/index.tsx
 import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from "react-native";
 import LottieView from "lottie-react-native";
 import { PieChart } from "react-native-gifted-charts";
 import { Link } from "expo-router";

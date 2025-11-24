@@ -1,29 +1,17 @@
-// app/(tabs)/quiz.tsx
 import React, { useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from "react-native";
-import Slider from "@react-native-community/slider";
 import { router } from "expo-router";
 
 /**
- * Scoring logic:
- * - For multiple-choice Rare / Sometimes / Often => values 0 / 1 / 2
- * - For the slider (how many social apps) => value 0..10 normalized to 0..2 by:
- *     sliderScore = Math.min(2, Math.ceil((sliderValue / 10) * 2))
- *
- * Final total = sum of all question scores
- * We'll use thresholds (example):
- *   total <= 6   => Low Risk
- *   total <= 12  => Medium Risk
- *   total > 12   => High Risk
+ * Uses @react-native-community/slider installed via `expo install ...`
+ * The Slider component is imported dynamically and typed as any to avoid missing type declarations.
  */
 
-type MCOption = 0 | 1 | 2;
+type MCOption = 0 | 1 | 2; // Rare / Sometimes / Often
 
 export default function QuizScreen() {
   const [answers, setAnswers] = useState<Record<number, MCOption | number>>({});
 
-  // Questions array: type 'mc' is multiple-choice (rare/sometimes/often),
-  // type 'slider' is the special slider question (0..10).
   const questions: { q: string; type: "mc" | "slider" }[] = [
     { q: "Do you reuse passwords across accounts?", type: "mc" },
     { q: "Do you click links from unknown senders?", type: "mc" },
@@ -33,8 +21,8 @@ export default function QuizScreen() {
     { q: "Do you avoid using Two-Factor Authentication (2FA)?", type: "mc" },
     { q: "Do you keep Bluetooth/WiFi on in public?", type: "mc" },
     { q: "Do you save passwords in plain notes?", type: "mc" },
-    { q: "Do you log in to shared/public devices and stay signed in?", type: "mc" },
-    { q: "How many social media apps do you actively use?", type: "slider" }, // special slider
+    { q: "Do you stay signed in on shared/public devices?", type: "mc" },
+    { q: "How many social media apps do you actively use?", type: "slider" },
   ];
 
   const setMC = (index: number, val: MCOption) => {
@@ -45,33 +33,41 @@ export default function QuizScreen() {
     setAnswers(prev => ({ ...prev, [index]: val }));
   };
 
-  const calculateScore = () => {
-    // convert answers to numeric scores
+  // Convert answers to a total score: mc 0/1/2 used directly, slider (0..10) mapped to 0..2
+  const calculateTotal = () => {
     let total = 0;
     for (let i = 0; i < questions.length; i++) {
       const a = answers[i];
-      if (a === undefined || a === null) {
-        // unanswered => treat as lowest risk (0)
-        continue;
-      }
+      if (a === undefined || a === null) continue;
       if (questions[i].type === "mc") {
-        // MC options already 0/1/2
-        total += Number(a);
+        total += Number(a); // 0/1/2
       } else {
-        // slider (0..10) -> map to 0..2
+        // slider mapping: 0-3 =>0, 4-7 =>1, 8-10 =>2
         const sliderVal = Number(a);
-        // Map: 0-3 =>0, 4-7 =>1, 8-10 =>2 (you can adjust)
-        let sliderScore: number;
-        if (sliderVal <= 3) sliderScore = 0;
-        else if (sliderVal <= 7) sliderScore = 1;
-        else sliderScore = 2;
-        total += sliderScore;
+        if (sliderVal <= 3) total += 0;
+        else if (sliderVal <= 7) total += 1;
+        else total += 2;
       }
     }
-
-    // push to score screen as query param
-    router.push(`/score?value=${total}`);
+    return total;
   };
+
+  const onSubmit = () => {
+    const total = calculateTotal();
+    // push as object to avoid strict literal type issues
+    router.push({ pathname: "/(tabs)/score", params: { value: String(total) } });
+  };
+
+  // dynamic import of slider (typed as any to avoid TS declare issues if types missing)
+  const SliderComp: any = (() => {
+    try {
+      // prefer static import if installed and types exist, but dynamic require works too
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      return require("@react-native-community/slider").default;
+    } catch {
+      return null;
+    }
+  })();
 
   return (
     <ScrollView style={styles.container}>
@@ -88,21 +84,21 @@ export default function QuizScreen() {
                 style={[styles.opt, answers[idx] === 0 && styles.selectedOpt]}
                 onPress={() => setMC(idx, 0)}
               >
-                <Text style={styles.optText}>Rare</Text>
+                <Text style={[styles.optText, answers[idx] === 0 ? { color: "#fff" } : { color: "#000" }]}>Rare</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={[styles.opt, answers[idx] === 1 && styles.selectedOpt]}
                 onPress={() => setMC(idx, 1)}
               >
-                <Text style={styles.optText}>Sometimes</Text>
+                <Text style={[styles.optText, answers[idx] === 1 ? { color: "#fff" } : { color: "#000" }]}>Sometimes</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={[styles.opt, answers[idx] === 2 && styles.selectedOpt]}
                 onPress={() => setMC(idx, 2)}
               >
-                <Text style={styles.optText}>Often</Text>
+                <Text style={[styles.optText, answers[idx] === 2 ? { color: "#fff" } : { color: "#000" }]}>Often</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -110,41 +106,32 @@ export default function QuizScreen() {
           {item.type === "slider" && (
             <View style={{ marginTop: 8 }}>
               <Text style={{ marginBottom: 6 }}>Use slider (0 = none, 10 = many):</Text>
-              <SliderBlock
-                value={typeof answers[idx] === "number" ? (answers[idx] as number) : 0}
-                onChange={(v: number) => setSliderVal(idx, v)}
-              />
+              {SliderComp ? (
+                <SliderComp
+                  minimumValue={0}
+                  maximumValue={10}
+                  step={1}
+                  value={typeof answers[idx] === "number" ? (answers[idx] as number) : 0}
+                  onValueChange={(v: number) => setSliderVal(idx, v)}
+                  style={{ width: "100%", height: 40 }}
+                  minimumTrackTintColor="#FF6B6B"
+                  maximumTrackTintColor="#ccc"
+                />
+              ) : (
+                <Text style={{ color: "#999", fontStyle: "italic" }}>
+                  Install @react-native-community/slider to use the slider.
+                </Text>
+              )}
               <Text style={{ marginTop: 6 }}>Selected: {answers[idx] ?? 0}</Text>
             </View>
           )}
         </View>
       ))}
 
-      <TouchableOpacity style={styles.submit} onPress={calculateScore}>
+      <TouchableOpacity style={styles.submit} onPress={onSubmit}>
         <Text style={styles.submitText}>Calculate Score</Text>
       </TouchableOpacity>
     </ScrollView>
-  );
-}
-
-/**
- * Small slider block component (simple wrapper)
- * typed param v: number
- */
-function SliderBlock({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  // import inside file to avoid type issues if package isn't installed yet
-  const SliderComp = require("@react-native-community/slider").default;
-  return (
-    <SliderComp
-      minimumValue={0}
-      maximumValue={10}
-      step={1}
-      value={value}
-      onValueChange={(v: number) => onChange(v)}
-      style={{ width: "100%", height: 40 }}
-      minimumTrackTintColor="#FF6B6B"
-      maximumTrackTintColor="#ccc"
-    />
   );
 }
 
@@ -157,7 +144,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "space-between" },
   opt: { flex: 1, marginHorizontal: 6, padding: 12, borderRadius: 8, backgroundColor: "#e6e6e6", alignItems: "center" },
   selectedOpt: { backgroundColor: "#4a90e2" },
-  optText: { color: "#fff", fontWeight: "700" },
+  optText: { fontWeight: "700" },
   submit: { backgroundColor: "#111", padding: 14, borderRadius: 12, marginTop: 12, alignItems: "center" },
   submitText: { color: "#fff", fontWeight: "700", fontSize: 16 },
 });

@@ -1,7 +1,6 @@
-// app/(tabs)/score.tsx
 import React from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
-import { useLocalSearchParams, router } from "expo-router";
+import { View, Text, StyleSheet, ScrollView } from "react-native";
+import { useLocalSearchParams, Link } from "expo-router";
 import LottieView from "lottie-react-native";
 
 export default function ScoreScreen() {
@@ -9,13 +8,7 @@ export default function ScoreScreen() {
   const raw = params.value ?? params.score ?? "0";
   const total = Number(raw);
 
-  // Choose animation & text based on total
-  // thresholds chosen relative to max possible:
-  // - Here we had 9 MC questions (0..2 each) => max 18 plus slider 2 => max 20
-  // thresholds:
-  // 0..6  => low (secure)
-  // 7..13 => medium
-  // 14..20 => high
+  // thresholds for 0..20 total
   let animation = require("../../assets/animations/low.json");
   let title = "Low Risk — You are relatively secure";
   let color = "#4CAF50";
@@ -67,9 +60,11 @@ export default function ScoreScreen() {
         </View>
       ))}
 
-      <TouchableOpacity style={styles.backBtn} onPress={() => router.push("/")}>
-        <Text style={styles.backText}>Back to Home</Text>
-      </TouchableOpacity>
+      <Link href="/" asChild>
+        <View style={styles.backBtn}>
+          <Text style={styles.backText}>Back to Home</Text>
+        </View>
+      </Link>
     </ScrollView>
   );
 }
